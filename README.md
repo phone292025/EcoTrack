@@ -10,7 +10,7 @@ EcoTrack is a web-based sustainability tracking system that helps users record e
 
 [![Tour of EcoTrack in 16 steps. A participant signs in, checks in, sets a weekly goal, joins a challenge and logs an activity with a photo. A moderator sends one submission back with a reason and approves another. The participant sees the points, leaderboard and badges, then redeems a reward. An administrator views the platform dashboard, fulfils the reward, creates a badge rule and posts an announcement.](.github/media/ecotrack-walkthrough.webp)](https://raw.githubusercontent.com/phone292025/EcoTrack/main/.github/media/ecotrack-walkthrough.mp4)
 
-*Recorded from the real app on demonstration data. Click it to open the full-size video. The refill station photo in it is by [Tony Webster](https://commons.wikimedia.org/w/index.php?curid=156608941), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).*
+*Recorded from the real app on demonstration data. Click it to open the full-size video.*
 
 ## Table of Contents
 
