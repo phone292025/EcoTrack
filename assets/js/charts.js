@@ -85,73 +85,70 @@ function initCategoryChart(data) {
 function initCO2Chart(data) {
   const canvas = document.getElementById('co2Chart');
   if (!canvas || typeof Chart === 'undefined') return;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
 
-  if (!data.labels || data.labels.length === 0) {
-    const msg = document.createElement('p');
-    msg.className   = 'chart-empty';
-    msg.textContent = 'Your CO₂ savings graph will appear after your first approved activity.';
-    canvas.parentElement.replaceChild(msg, canvas);
-    return;
-  }
+  // Dates sit at their true distance apart. As plain labels they were evenly
+  // spaced, which drew a two-week gap the same width as a single day.
+  const DAY = 24 * 60 * 60 * 1000;
+  const points = data.labels.map((label, i) => ({ x: Date.parse(label), y: data.data[i] }));
+  const first = points[0].x;
+  const last = points[points.length - 1].x;
+  const formatDay = (ms) => new Date(ms).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', timeZone: 'UTC',
+  });
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   new Chart(canvas, {
     type: 'line',
     data: {
-      labels  : data.labels,
       datasets: [{
-        label          : 'Cumulative CO₂ Saved (kg)',
-        data           : data.data,
-        borderColor    : '#2d936c',
-        backgroundColor: 'rgba(45,147,108,0.12)',
-        borderWidth    : 2.5,
+        data            : points,
+        borderColor     : '#2d936c',
+        backgroundColor : 'rgba(45,147,108,0.12)',
+        borderWidth     : 2,
+        // A single day has no line to draw, so show it as a dot.
+        pointRadius     : points.length === 1 ? 4 : 0,
+        pointHoverRadius: 5,
         pointBackgroundColor: '#2d936c',
-        pointRadius    : 4,
-        pointHoverRadius: 7,
-        fill           : true,
-        tension        : 0.35,
+        fill            : true,
       }],
     },
     options: {
       responsive         : true,
-      maintainAspectRatio: true,
+      maintainAspectRatio: false,
+      interaction        : { mode: 'nearest', axis: 'x', intersect: false },
       plugins: {
-        legend: {
-          position: 'top',
-          labels: {
-            boxWidth: isMobile ? 28 : 40,
-            boxHeight: isMobile ? 10 : 12,
-            padding: isMobile ? 10 : 16,
-            font: { size: isMobile ? 11 : 12 },
-          },
-        },
+        legend : { display: false },
         tooltip: {
+          displayColors: false,
           callbacks: {
-            label: (ctx) => ` ${ctx.parsed.y.toFixed(3)} kg CO₂ saved`,
+            title: (items) => formatDay(items[0].parsed.x),
+            label: (ctx) => `${ctx.parsed.y.toFixed(2)} kg CO₂ saved so far`,
           },
         },
       },
       scales: {
         x: {
+          type : 'linear',
+          min  : first === last ? first - DAY : first,
+          max  : first === last ? last + DAY : last,
           grid : { display: false },
-          ticks: {
-            maxTicksLimit: isMobile ? 4 : 8,
-            maxRotation: isMobile ? 0 : 45,
-            minRotation: 0,
-            font: { size: isMobile ? 10 : 12 },
+          ticks: { maxRotation: 0, callback: formatDay },
+          // Whole days on an even step, counted back so the latest day is
+          // always labelled.
+          afterBuildTicks: (axis) => {
+            const step = Math.max(1, Math.ceil((axis.max - axis.min) / DAY / 5)) * DAY;
+            axis.ticks = [];
+            for (let ms = axis.max; ms >= axis.min; ms -= step) axis.ticks.unshift({ value: ms });
           },
         },
         y: {
           beginAtZero: true,
-          ticks: {
-            maxTicksLimit: isMobile ? 5 : 8,
-            font: { size: isMobile ? 10 : 12 },
-            callback: (v) => v.toFixed(2) + ' kg',
-          },
-          grid: { color: 'rgba(0,0,0,0.06)' },
+          border: { display: false },
+          ticks : { maxTicksLimit: 5, callback: (v) => `${Number(v.toFixed(2))} kg` },
+          grid  : { color: '#e8efeb' },
         },
       },
-      animation: { duration: 1000, easing: 'easeInOutQuart' },
+      animation: reduceMotion ? false : { duration: 600 },
     },
   });
 }

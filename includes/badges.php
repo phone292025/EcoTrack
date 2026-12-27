@@ -21,14 +21,16 @@ function isValidBadgeCriteria(string $criteria): bool
 }
 
 /**
- * Does a user with these stats meet a threshold criteria string?
+ * How far a user with these stats is toward a threshold criteria string, or
+ * null for a badge that has no number to count toward.
  *
  * @param array{points: int|string, streak: int|string, log_count: int|string} $stats
+ * @return array{metric: string, value: int, target: int}|null
  */
-function badgeCriteriaMet(string $criteria, array $stats): bool
+function badgeProgress(string $criteria, array $stats): ?array
 {
     if (!preg_match(BADGE_THRESHOLD_PATTERN, trim($criteria), $m)) {
-        return false;
+        return null;
     }
 
     $value = match ($m[1]) {
@@ -37,7 +39,57 @@ function badgeCriteriaMet(string $criteria, array $stats): bool
         'logs'   => (int)$stats['log_count'],
     };
 
-    return $value >= (int)$m[2];
+    return ['metric' => $m[1], 'value' => $value, 'target' => (int)$m[2]];
+}
+
+/**
+ * Does a user with these stats meet a threshold criteria string?
+ *
+ * @param array{points: int|string, streak: int|string, log_count: int|string} $stats
+ */
+function badgeCriteriaMet(string $criteria, array $stats): bool
+{
+    $progress = badgeProgress($criteria, $stats);
+
+    return $progress !== null && $progress['value'] >= $progress['target'];
+}
+
+/**
+ * The locked badge this user is closest to earning, with what is left to do.
+ *
+ * @param array $badges Rows from getUserBadges()
+ * @param array{points: int|string, streak: int|string, log_count: int|string} $stats
+ * @return array{name: string, remaining: string}|null Null when none can be counted toward
+ */
+function closestLockedBadge(array $badges, array $stats): ?array
+{
+    $closest = null;
+    $bestRatio = -1.0;
+
+    foreach ($badges as $badge) {
+        $progress = empty($badge['earned']) ? badgeProgress((string)$badge['criteria'], $stats) : null;
+        // A rule already met is awarded on the next points change, so there
+        // is nothing left to tell the participant to do.
+        if ($progress === null || $progress['value'] >= $progress['target']) {
+            continue;
+        }
+
+        $ratio = $progress['value'] / $progress['target'];
+        if ($ratio > $bestRatio) {
+            $bestRatio = $ratio;
+            $left = $progress['target'] - $progress['value'];
+            $closest = [
+                'name' => (string)$badge['name'],
+                'remaining' => $left . ' more ' . match ($progress['metric']) {
+                    'points' => $left === 1 ? 'point' : 'points',
+                    'streak' => $left === 1 ? 'active day in a row' : 'active days in a row',
+                    'logs'   => $left === 1 ? 'approved activity' : 'approved activities',
+                },
+            ];
+        }
+    }
+
+    return $closest;
 }
 
 /**

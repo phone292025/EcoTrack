@@ -203,7 +203,7 @@ function getUserActivityLog(int $userId, int $page = 1, int $perPage = 10): arra
 {
     $offset = max(0, ($page - 1) * $perPage);
     $stmt   = getPDO()->prepare(
-        'SELECT al.log_id, c.name AS cat_name, al.description,
+        'SELECT al.log_id, c.name AS cat_name, c.icon AS cat_icon, al.description,
                 al.points, al.status, al.evidence, al.review_note, al.created_at
          FROM activity_logs al
          JOIN categories c ON c.cat_id = al.cat_id

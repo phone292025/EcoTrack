@@ -72,6 +72,25 @@ final class HttpSmokeTest extends HttpTestCase
         }
     }
 
+    /** Only an approved activity has paid out, so only it may show points. */
+    public function testProfileHistoryShowsPointsForApprovedActivitiesOnly(): void
+    {
+        $client = $this->participant('historian');
+        $uid = Fixtures::userId('historian');
+        $rejected = Fixtures::pendingLog($uid);
+        Fixtures::pendingLog($uid);
+        reviewSubmission(Fixtures::moderatorId(), false, $rejected, 'reject', 'Please add a photo');
+
+        $page = $client->get('/participant/profile.php');
+        $this->assertPageOk($page, 'profile with unpaid activities');
+        $this->assertContains('Moderator: Please add a photo', $page->body);
+        $this->assertNotContains('profile-history__points', $page->body);
+
+        reviewSubmission(Fixtures::moderatorId(), false, Fixtures::pendingLog($uid), 'approve', '');
+        $page = $client->get('/participant/profile.php');
+        $this->assertSame(1, substr_count($page->body, 'profile-history__points'));
+    }
+
     public function testModeratorPages(): void
     {
         $client = $this->moderator();

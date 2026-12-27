@@ -19,6 +19,26 @@ final class BadgeTest extends TestCase
         }
     }
 
+    public function testClosestLockedBadgeSaysWhatIsLeft(): void
+    {
+        $uid = Fixtures::user('nearly', 'participant', 270);
+        getPDO()->prepare('UPDATE users SET streak = 6 WHERE user_id = ?')->execute([$uid]);
+
+        // 6 of 7 days is closer than 270 of 500 points or 0 of 1 activities.
+        $this->assertSame(
+            ['name' => '7-Day Streak', 'remaining' => '1 more active day in a row'],
+            closestLockedBadge(getUserBadges($uid), getBadgeStats($uid))
+        );
+    }
+
+    public function testNoClosestBadgeWhenNothingCanBeCountedToward(): void
+    {
+        $uid = Fixtures::user('collector');
+        getPDO()->exec("DELETE FROM badges WHERE criteria <> 'goal_achieved'");
+
+        $this->assertSame(null, closestLockedBadge(getUserBadges($uid), getBadgeStats($uid)));
+    }
+
     public function testThresholdBadgesAreAwardedAsPointsArrive(): void
     {
         $uid = Fixtures::user('climber');
